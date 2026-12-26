@@ -9,7 +9,7 @@ module Aetheryon
       STATUSES = %w[pending processing completed failed].freeze
 
       CLAIM = "UPDATE news_queue SET status='processing', started_at=?, lease_until=?, attempts=attempts+1 WHERE article_id IN (" \
-              "SELECT article_id FROM news_queue WHERE {cond} ORDER BY priority DESC, enqueued_at LIMIT ? FOR UPDATE SKIP LOCKED) " \
+              "SELECT article_id FROM news_queue WHERE {cond} ORDER BY priority DESC, enqueued_at DESC LIMIT ? FOR UPDATE SKIP LOCKED) " \
               "RETURNING article_id, attempts, content_hash"
 
       ITEM_SQL = "SELECT q.*, a.title, a.source_key, s.name AS source_name FROM news_queue q JOIN articles a ON a.id=q.article_id " \
@@ -199,7 +199,7 @@ module Aetheryon
 
       def queue_page(db, settings, status, page, page_size)
         wh, params = status ? [" WHERE q.status=?", [status]] : ["", []]
-        order = %w[pending processing].include?(status) ? "q.priority DESC, q.enqueued_at" : "COALESCE(q.finished_at, q.enqueued_at) DESC"
+        order = %w[pending processing].include?(status) ? "q.priority DESC, q.enqueued_at DESC" : "COALESCE(q.finished_at, q.enqueued_at) DESC"
         total, rows, counts = db.conn do |c|
           [
             c.execute("SELECT COUNT(*) FROM news_queue q#{wh}", params).fetchone[0],
